@@ -16,7 +16,7 @@ Writes:
 
 Design notes:
 - Funding rate endpoint returns paginated history (max 1000 rows per call),
-  so this paginates backward from now to the earliest available record.
+  so this paginates forward from an explicit early date to the present.
 - No lookahead: percentile/z-score features for the strategy must be
   computed downstream using only data available as of each timestamp —
   this script only collects raw history, it does not compute signals.
@@ -36,10 +36,13 @@ DATA_DIR.mkdir(exist_ok=True)
 
 
 def fetch_funding_history(exchange: ccxt.Exchange, symbol: str) -> pd.DataFrame:
-    """Paginate backward through Binance USDM funding rate history."""
-    market_symbol = symbol  # e.g. 'BTC/USDT:USDT' depending on ccxt version
+    """Paginate forward through Binance USDM funding rate history, starting
+    from an explicit early date. Passing since=None makes Binance default to
+    the most recent records only, silently truncating history - always pass
+    an explicit early `since` and page forward by timestamp instead."""
+    market_symbol = symbol
     all_rows = []
-    since = None
+    since = exchange.parse8601("2019-09-01T00:00:00Z")
     limit = 1000
 
     while True:
@@ -57,11 +60,11 @@ def fetch_funding_history(exchange: ccxt.Exchange, symbol: str) -> pd.DataFrame:
 
         all_rows.extend(batch)
 
-        earliest_ts = batch[0]["timestamp"]
-        if since is not None and earliest_ts >= since:
-            # no progress being made, stop to avoid infinite loop
+        last_ts = batch[-1]["timestamp"]
+        if last_ts <= since:
             break
-        since = None if len(batch) < limit else earliest_ts - 1
+        since = last_ts + 1
+
         if len(batch) < limit:
             break
 
@@ -120,7 +123,7 @@ def main():
     args = parser.parse_args()
 
     base = args.symbol.replace("USDT", "")
-    perp_symbol = f"{base}/USDT:USDT"  # ccxt unified symbol for USDM perpetual
+    perp_symbol = f"{base}/USDT:USDT"
     spot_symbol = f"{base}/USDT"
 
     perp_exchange = ccxt.binanceusdm({"enableRateLimit": True})
