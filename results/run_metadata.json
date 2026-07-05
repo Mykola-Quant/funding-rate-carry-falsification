@@ -1,0 +1,8 @@
+{
+  "split_date": "2023-02-06 08:00:00+00:00",
+  "alpha_primary_unadjusted": 0.1,
+  "alpha_bonferroni_adjusted": 0.008333333333333333,
+  "n_tests_for_bonferroni": 12,
+  "n_bootstrap": 10000,
+  "n_permutations": 2000
+}
